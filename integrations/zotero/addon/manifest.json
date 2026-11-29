@@ -10,7 +10,7 @@
       "id": "zotero@texglot.org",
       "update_url": "https://github.com/Mengqi-Lei/texglot/releases/latest/download/texglot-zotero-update.json",
       "strict_min_version": "9.0",
-      "strict_max_version": "9.99.99"
+      "strict_max_version": "10.99.99"
     }
   },
   "icons": {

@@ -59,7 +59,7 @@ The broader API and integration design are described in the [shared design docum
 
 ## Native verification
 
-The XPI currently permits Zotero 9 only. Real-host checks have used macOS Zotero 9.0.6; Node tests do not establish compatibility with other Zotero versions or platforms. Split view uses Zotero internal reader APIs, so new host versions require native verification before expanding the manifest range.
+The XPI currently permits Zotero 9 and Zotero 10. Real-host checks have used macOS Zotero 9.0.6; Node tests do not establish compatibility with other Zotero versions or platforms. Split view uses Zotero internal reader APIs, so new host versions require native verification before expanding the manifest range.
 
 Before shipping an XPI:
 

@@ -328,7 +328,7 @@ export function createZoteroRuntime(host: ZoteroHost = globalThis as unknown as 
       const isPollUpdate = /^TeXGlot\s+[^\s:]+:\s/.test(message);
       if (level === "info" && isPollUpdate) return;
 
-      // Zotero 7/8/9 removed the old pane error banner. Calling the legacy
+      // Zotero 7/8/9/10 removed the old pane error banner. Calling the legacy
       // displayErrorMessage() now invokes Zotero.crash(), which produces the
       // misleading "Please restart Zotero" dialog. Use the supported alert
       // API for actionable errors and keep informational updates non-modal.
@@ -347,7 +347,7 @@ export function createZoteroRuntime(host: ZoteroHost = globalThis as unknown as 
         }
       }
 
-      // Zotero 9 does not expose ZoteroPane.displayInfoMessage(). Show a
+      // Modern Zotero (9/10) does not expose ZoteroPane.displayInfoMessage(). Show a
       // short, non-modal notification for submission and terminal outcomes.
       try {
         if (level === "info" && typeof zotero?.ProgressWindow === "function") {
@@ -386,7 +386,7 @@ export function createZoteroRuntime(host: ZoteroHost = globalThis as unknown as 
           attachment = await zotero.Attachments.importFromFile({ file, parentItemID: parentId(options.parent), title: options.title });
         } catch (error) {
           // Zotero 6-compatible fallback is harmless for hosts that expose the
-          // older positional signature; Zotero 8 uses the object form above.
+          // older positional signature; Zotero 8+ uses the object form above.
           attachment = await zotero.Attachments.importFromFile(file, parentId(options.parent));
         }
         if (attachment?.setField) attachment.setField("title", options.title.replace(/\.(pdf|zip)$/i, ""));

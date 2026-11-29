@@ -114,7 +114,7 @@ export interface ZoteroRuntime {
   isMac?: boolean;
   /** Release listeners and split-reader state when the add-on is reloaded. */
   dispose?: () => void;
-  /** Register a native Zotero 8/9 library-item menu when the host exposes it. */
+  /** Register a native Zotero 8/9/10 library-item menu when the host exposes it. */
   registerContextMenu?: (handler: (items: ZoteroLikeItem[], options?: JobOptions) => void) => (() => void) | undefined;
   getSelectedItems?: () => ZoteroLikeItem[];
   resolveItem?: (id: number) => ZoteroLikeItem | undefined;
