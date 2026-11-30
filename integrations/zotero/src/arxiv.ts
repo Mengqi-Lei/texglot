@@ -111,7 +111,7 @@ function valuesFromItem(item: ZoteroLikeItem): string[] {
   return values;
 }
 
-/** Zotero 9 exposes a parentItemID property; retain the method for older adapters. */
+/** Zotero 9 and 10 expose a parentItemID property; retain the method for older adapters. */
 export function parentIdOf(item: ZoteroLikeItem): number | false {
   const value = item.parentItemID ?? item.parentID ?? item.getParentID?.();
   return typeof value === "number" && Number.isInteger(value) && value > 0 ? value : false;

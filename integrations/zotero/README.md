@@ -22,7 +22,7 @@ Start paper translations from Zotero, save the results as attachments and read t
 
 ### 1. Prepare TeXGlot and Zotero
 
-You need **Zotero 9** and a compatible **TeXGlot App or local service**. The plugin does not contain a model or a compiler and cannot translate on its own. Native interaction has been tested with Zotero 9.0.6 on macOS; equivalent plugin testing on other platforms is still pending.
+You need **Zotero 9 or Zotero 10** and a compatible **TeXGlot App or local service**. The plugin does not contain a model or a compiler and cannot translate on its own. Native interaction has been tested with Zotero 9.0.6 on macOS; equivalent plugin testing on other platforms is still pending.
 
 Use a [TeXGlot Release](https://github.com/Mengqi-Lei/texglot/releases) that includes the plugin, and download its matching desktop installer and `texglot-zotero-<version>.xpi`. See the [main installation guide](../../README.md#quick-start).
 

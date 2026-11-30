@@ -22,7 +22,7 @@
 
 ### 1. 准备 TeXGlot 和 Zotero
 
-需要 **Zotero 9**，以及与插件配套的 **TeXGlot App 或本地服务**。插件自身不包含模型或编译器，不能单独完成翻译。当前实机验证环境为 macOS 上的 Zotero 9.0.6；其他平台的插件交互尚未完成同等验证。
+需要 **Zotero 9 或 Zotero 10**，以及与插件配套的 **TeXGlot App 或本地服务**。插件自身不包含模型或编译器，不能单独完成翻译。当前实机验证环境为 macOS 上的 Zotero 9.0.6；其他平台的插件交互尚未完成同等验证。
 
 从 [TeXGlot Releases](https://github.com/Mengqi-Lei/texglot/releases) 获取包含插件的版本，使用该 Release 配套的桌面安装包和 `texglot-zotero-<版本>.xpi`。安装方法见[主程序指南](../../README_CN.md#快速开始)。
 

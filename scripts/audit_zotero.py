@@ -129,7 +129,7 @@ def _manifest_metadata(raw: bytes, name: str) -> dict[str, Any]:
         raise ZoteroPackageError("manifest.version is required")
     # Zotero manifests normally use applications.gecko, while newer WebExtension
     # tooling uses browser_specific_settings.  One of these IDs is required;
-    # accepting either keeps the check compatible with Zotero 8/9 toolchains.
+    # accepting either keeps the check compatible with Zotero 8/9/10 toolchains.
     applications = value.get("applications")
     browser = value.get("browser_specific_settings")
     gecko = applications.get("gecko") if isinstance(applications, dict) else None
