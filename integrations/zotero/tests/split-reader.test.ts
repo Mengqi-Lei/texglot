@@ -64,15 +64,109 @@ test("restoration reuses the selected Zotero tab and its saved split ratio", asy
   assert.deepEqual(calls, [{ original: 1, translated: 2, tabID: "tab-a", splitRatio: 0.37 }]);
 });
 
-test("converting a reader tab does not remove its native Zotero registration", async () => {
-  const reader = {
-    _blockingObserver: { unregister: () => undefined },
-    _iframe: {},
-    uninit: () => { throw new Error("native reader was unregistered"); },
-  };
-  const split = new NativeSplitReader();
-  await (split as any).closeReaderWithoutClosingTab(reader);
-});
+class Panel extends EventTarget {
+  id = "";
+  style = {};
+  contentWindow: any = {};
+  children: Panel[] = [];
+  parentNode: Panel | null = null;
+  selectedIndex = 0;
+  get selectedPanel() { return this.children[this.selectedIndex]; }
+  cloneNode() { return Object.assign(new Panel(), { id: this.id }); }
+  setAttribute() {}
+  removeAttribute(name: string) { if (name === "id") this.id = ""; }
+  appendChild(child: Panel) { this.children.push(child); child.parentNode = this; }
+  append(...children: Panel[]) { children.forEach(child => this.appendChild(child)); }
+  remove() {
+    if (this.parentNode) this.parentNode.children.splice(this.parentNode.children.indexOf(this), 1);
+    this.parentNode = null;
+  }
+}
+
+for (const result of ["success", "failure", "tab closed", "shutdown"] as const) {
+  test(`native tab remains usable while a split loads: ${result}`, async () => {
+    const deck = new Panel();
+    const original = Object.assign(new Panel(), { id: "paper" });
+    const background = Object.assign(new Panel(), { id: "other" });
+    deck.append(original, background);
+    deck.selectedIndex = 1;
+    const calls: string[] = [];
+    const oldReader = {
+      _primaryView: { _iframeWindow: {} },
+      enableAddToNote() {
+        assert.ok(original.parentNode, "Zotero accessed a destroyed reader");
+        calls.push("native");
+      },
+    };
+    class ReaderTab {
+      tabID = "paper";
+      itemID = 1;
+      _internalReader = oldReader;
+      _iframe = new Panel();
+      async enableAddToNote(_enable: boolean) { await Promise.resolve(); this._internalReader.enableAddToNote(); }
+    }
+    const reader = new Proxy(new ReaderTab(), {
+      set(tab, key, value) {
+        const target = !Object.hasOwn(tab, key) && key in tab._internalReader ? tab._internalReader : tab;
+        return Reflect.set(target, key, value);
+      },
+    });
+    const originalCommand = reader.enableAddToNote;
+    const tabs = { selectedID: "other", _tabs: [{ id: "paper" }, { id: "other" }] };
+    const split = new NativeSplitReader({
+      Zotero: { Reader: { _readers: [reader] } },
+      window: { Zotero_Tabs: tabs, document: {
+        getElementById: (id: string) => deck.children.find(node => node.id === id),
+        createXULElement: () => new Panel(),
+      } },
+    });
+    const subject = split as any;
+    subject.installControls = subject.installResizer = subject.installFocusListeners = () => {};
+    let started!: () => void, finish!: () => void, fail!: (error: Error) => void;
+    const loading = new Promise<void>(resolve => { started = resolve; });
+    const gate = new Promise<void>((resolve, reject) => { finish = resolve; fail = reject; });
+    subject.initializeReader = async (_state: any, side: string, _item: any, browser: Panel) => {
+      browser.contentWindow._reader = { enableAddToNote: () => calls.push(side) };
+      if (side === "right") { started(); await gate; }
+    };
+    const attachment = (id: number) => ({ id, isFileAttachment: () => true, attachmentContentType: "application/pdf" });
+    const opening = split.open(attachment(1), attachment(2), { tabID: "paper", sync: false });
+    await loading;
+    assert.deepEqual(deck.children.filter(node => node.id === "paper"), [original]);
+    await reader.enableAddToNote(true);
+    assert.deepEqual(calls, ["native"]);
+    if (result === "success") {
+      finish();
+      await opening;
+      assert.equal(original.parentNode, null);
+      assert.equal(deck.selectedPanel, background, "restoring a split must not select another tab");
+      await reader.enableAddToNote(true);
+      assert.deepEqual(calls.slice(1).sort(), ["left", "right"]);
+      split.shutdown();
+      assert.equal(reader.enableAddToNote, originalCommand);
+      assert.equal(Object.hasOwn(reader, "enableAddToNote"), false);
+    } else if (result === "tab closed") {
+      original.remove();
+      subject.cleanup("paper");
+      assert.equal(await opening, false, "a cancelled open should settle even if PDF loading is still pending");
+      assert.deepEqual(deck.children, [background]);
+      finish();
+    } else {
+      if (result === "shutdown") {
+        split.shutdown();
+        assert.equal(await opening, false);
+        finish();
+      } else {
+        fail(new Error("unreadable translation"));
+        await assert.rejects(opening, /unreadable/);
+      }
+      assert.deepEqual(deck.children, [original, background]);
+      assert.equal(reader._internalReader, oldReader);
+      await reader.enableAddToNote(false);
+      assert.deepEqual(calls, ["native", "native"]);
+    }
+  });
+}
 
 test("a missing translated attachment fails before an empty reader is shown", async () => {
   const split = new NativeSplitReader({ window: { IOUtils: { exists: async () => false } } });
@@ -177,7 +271,7 @@ test("an in-progress PDF open cannot rebuild a split after the add-on unloads", 
   const pending = split.open(pdf(1), pdf(2));
   split.shutdown();
   finishOpen({ tabID: "native-tab" });
-  await assert.rejects(pending, /分屏阅读器已关闭/);
+  assert.equal(await pending, false);
   assert.equal((split as any).states.size, 0);
 });
 

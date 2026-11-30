@@ -22,11 +22,11 @@ Start paper translations from Zotero, save the results as attachments and read t
 
 ### 1. Prepare TeXGlot and Zotero
 
-You need **Zotero 9 or Zotero 10** and a compatible **TeXGlot App or local service**. The plugin does not contain a model or a compiler and cannot translate on its own. Native interaction has been tested with Zotero 9.0.6 on macOS; equivalent plugin testing on other platforms is still pending.
+TeXGlot for Zotero 1.0.1 supports **Zotero 9 and 10** and requires the **TeXGlot App or local service 1.2.0 or later**. Translation uses the provider configured in TeXGlot. Native tests cover Zotero 9.0.6 and 10.0.9 on macOS.
 
-Use a [TeXGlot Release](https://github.com/Mengqi-Lei/texglot/releases) that includes the plugin, and download its matching desktop installer and `texglot-zotero-<version>.xpi`. See the [main installation guide](../../README.md#quick-start).
+Choose a TeXGlot release that includes `texglot-zotero-1.0.1.xpi` or a later plugin version. [TeXGlot releases](https://github.com/Mengqi-Lei/texglot/releases) · [Application installation guide](../../README.md#quick-start)
 
-**Plugin 1.0.0 requires TeXGlot 1.2.0 or newer.** Download the matching desktop installer and `texglot-zotero-1.0.0.xpi` from the [v1.2.0 Release](https://github.com/Mengqi-Lei/texglot/releases/tag/v1.2.0). The older 1.1.3 App does not have the library-reuse interface; updating only the XPI is not enough. Developers can also [build from source](docs/development.md).
+If you already have 1.0.0, check for updates in Zotero’s plugin manager or install the new XPI over it using the steps below. Your translation attachments and plugin settings carry over.
 
 Open TeXGlot, configure your provider, model and API key under **Model settings**, test the connection and save. Local models use the same TeXGlot configuration. You do not enter the key again in Zotero.
 

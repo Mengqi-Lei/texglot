@@ -47,7 +47,7 @@ export async function defaultComparisonForParent(parent: ZoteroLikeItem, runtime
 async function openExisting(original: ZoteroLikeItem | undefined, translated: ZoteroLikeItem, runtime: ZoteroRuntime): Promise<void> {
   if (!original) throw new TeXGlotIntegrationError("ORIGINAL_PDF_MISSING", "已有译文，但没有找到可确认版本的原文 PDF。请重新使用 TeXGlot 获取配套原文。");
   if (!runtime.openSplitReader) throw new TeXGlotIntegrationError("SPLIT_READER_UNAVAILABLE", "当前 Zotero 不支持打开 TeXGlot 分屏阅读。");
-  await runtime.openSplitReader(original, translated);
+  if (await runtime.openSplitReader(original, translated) === false) return;
   runtime.notify?.("已打开已有的 TeXGlot 原文/译文分屏阅读。", "info");
 }
 
@@ -156,7 +156,7 @@ export async function translateItems(items: ZoteroLikeItem[], runtime: ZoteroRun
         if (options.open !== "none" && translatedArtifact?.attachment && runtime.openSplitReader) {
           try {
             if (originalPDF) {
-              await runtime.openSplitReader(originalPDF, translatedArtifact.attachment as ZoteroLikeItem);
+              if (await runtime.openSplitReader(originalPDF, translatedArtifact.attachment as ZoteroLikeItem) === false) return;
               openedNativeReader = true;
             }
           } catch (error) {

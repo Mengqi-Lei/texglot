@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.2.10 — 2026-11-30
+
+- TeXGlot for Zotero 1.0.1 adds Zotero 10 support and keeps the original reader available while opening a comparison. / Zotero 插件 1.0.1 支持 Zotero 10，打开对照时保留原阅读器，直到两个面板均已就绪。[PR #9](https://github.com/Mengqi-Lei/texglot/pull/9)
+- Both PDFs can add annotations to the active note. Closing a loading comparison cancels the open request. / 原文和译文的批注均可添加到当前笔记，加载期间关闭标签页也会取消打开操作。
+
+[Release notes](docs/releases/v1.2.10.md) · [中文版本说明](docs/releases/v1.2.10_CN.md)
+
 ## 1.2.9 — 2026-11-23
 
 - Recover the bundled subcaption load error when a template already provides subfigure or subfig counters. Preserve the author's package declarations, panel numbering and cross-references. / 修复模板先加载 subfigure 或 subfig 时旧版 subcaption 引起的编译失败，保留作者的宏包声明、子图编号和交叉引用。

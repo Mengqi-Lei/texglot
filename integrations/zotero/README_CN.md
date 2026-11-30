@@ -22,11 +22,11 @@
 
 ### 1. 准备 TeXGlot 和 Zotero
 
-需要 **Zotero 9 或 Zotero 10**，以及与插件配套的 **TeXGlot App 或本地服务**。插件自身不包含模型或编译器，不能单独完成翻译。当前实机验证环境为 macOS 上的 Zotero 9.0.6；其他平台的插件交互尚未完成同等验证。
+TeXGlot for Zotero 1.0.1 支持 **Zotero 9 和 10**，需要 **TeXGlot App 或本地服务 1.2.0 及以上版本**。翻译使用 TeXGlot 中配置的服务商。插件在 macOS 的 Zotero 9.0.6 和 10.0.9 上做过实机测试。
 
-从 [TeXGlot Releases](https://github.com/Mengqi-Lei/texglot/releases) 获取包含插件的版本，使用该 Release 配套的桌面安装包和 `texglot-zotero-<版本>.xpi`。安装方法见[主程序指南](../../README_CN.md#快速开始)。
+安装时，在 TeXGlot 发布页选择包含 `texglot-zotero-1.0.1.xpi` 或更高版本插件的发行版。[TeXGlot 发布列表](https://github.com/Mengqi-Lei/texglot/releases) · [主程序安装指南](../../README_CN.md#快速开始)
 
-**插件 1.0.0 需要 TeXGlot 1.2.0 或更新版本。** 请从 [v1.2.0 Release](https://github.com/Mengqi-Lei/texglot/releases/tag/v1.2.0) 下载配套安装包和 `texglot-zotero-1.0.0.xpi`。旧版 1.1.3 App 不包含文献库复用接口，不能只更新插件；开发者可按[开发说明](docs/development.md)自行构建。
+已安装 1.0.0 的用户可以在 Zotero 插件管理器中检查更新，也可以按下面的步骤用新版 XPI 原位升级。原有译文附件和插件设置会继续使用。
 
 打开 TeXGlot，在“模型设置”中配置服务商、模型和 API key，测试连接并保存。使用本地模型时，沿用 TeXGlot 的本地模型配置。API key 不需要再填进 Zotero。
 

@@ -1,3 +1,4 @@
+import { version as pluginVersion } from "../addon/manifest.json";
 import { TeXGlotIntegrationError, errorFromPayload } from "./errors.js";
 import type { BridgeFetchOptions, BridgeHealth, JobOptions, SourceSelection, TaskSnapshot } from "./types.js";
 
@@ -200,7 +201,7 @@ export class TeXGlotBridge {
       throw new TeXGlotIntegrationError("SOURCE_NOT_SUPPORTED", "LaTeX 附件读取能力尚未连接到 Zotero 运行时。请直接选择 arXiv 或重试。");
     }
     const metadata = {
-      client: { name: "zotero", version: "1.0.0", item_key: options.itemKey, library_id: options.libraryId },
+      client: { name: "zotero", version: pluginVersion, item_key: options.itemKey, library_id: options.libraryId },
       idempotency_key: options.idempotencyKey,
       // The core defaults to library reuse. Only an explicit user action opts out.
       ...(options.reuseExisting === false ? { reuse_existing: false } : {}),

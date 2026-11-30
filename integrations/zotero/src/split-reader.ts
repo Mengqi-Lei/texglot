@@ -37,6 +37,8 @@ interface SplitState {
   leftItem: any;
   rightItem: any;
   nativeReader: any;
+  cancelPreparation?: () => void;
+  restoreNoteCommand?: () => void;
   primarySide: Side;
   activeSide: Side;
   syncEnabled: boolean;
@@ -97,15 +99,11 @@ export class NativeSplitReader {
   private restoreTitleHook: (() => void) | null = null;
   private restoreStarted = false;
   private stopped = false;
-  private readonly opening = new Map<string, Promise<void>>();
+  private readonly opening = new Map<string, Promise<void | false>>();
   private readonly attachmentWrites = new Map<number, Promise<void>>();
   private readonly reportedErrors = new WeakSet<object>();
 
   constructor(private readonly host: SplitReaderHost = {}) {}
-
-  private assertActive(): void {
-    if (this.stopped) throw new Error("TeXGlot 分屏阅读器已关闭。");
-  }
 
   private get zotero(): any {
     return this.host.Zotero ?? (globalThis as any).Zotero;
@@ -119,8 +117,8 @@ export class NativeSplitReader {
     original: ZoteroLikeItem,
     translated: ZoteroLikeItem,
     options: SplitReaderOptions = {},
-  ): Promise<void> {
-    this.assertActive();
+  ): Promise<void | false> {
+    if (this.stopped) throw new Error("TeXGlot 分屏阅读器已关闭。");
     if (!isPdf(original) || !isPdf(translated)) {
       throw new Error("分屏阅读需要两个有效的 PDF 附件。");
     }
@@ -133,10 +131,10 @@ export class NativeSplitReader {
     if (pending) return pending;
     const operation = this.openPair(original, translated, options);
     this.opening.set(pairKey, operation);
-    try { await operation; } finally { this.opening.delete(pairKey); }
+    try { return await operation; } finally { this.opening.delete(pairKey); }
   }
 
-  private async openPair(original: ZoteroLikeItem, translated: ZoteroLikeItem, options: SplitReaderOptions): Promise<void> {
+  private async openPair(original: ZoteroLikeItem, translated: ZoteroLikeItem, options: SplitReaderOptions): Promise<void | false> {
     const existingState = [...this.states.values()].find((candidate) =>
       String(candidate.leftItem?.id) === String(original.id)
       && String(candidate.rightItem?.id) === String(translated.id)
@@ -159,42 +157,34 @@ export class NativeSplitReader {
       String(candidate?.tabID) === String(selectedTabID) && String(candidate?.itemID) === String(translated.id),
     );
     const selectedTranslatedState = selectedReader ? await this.getReaderViewState(selectedReader) : null;
-    this.assertActive();
+    if (this.stopped) return false;
 
     // Zotero.Reader.open() returns undefined when a reader tab for the
     // attachment is already loaded (it merely selects that tab). Reuse that
     // live instance instead of treating normal tab de-duplication as failure.
     const existingReader = this.zotero?.Reader?._readers?.find?.((candidate: any) =>
       String(candidate?.itemID) === String(original.id) && candidate?.tabID
+      && !this.states.has(String(candidate.tabID))
       && (!options.tabID || String(candidate.tabID) === options.tabID),
     );
     const reader = existingReader ?? await this.zotero?.Reader?.open?.(original.id, null, { allowDuplicate: true, ...(options.tabID ? { tabID: options.tabID } : {}) });
-    this.assertActive();
+    if (this.stopped || reader?._isTabClosed) return false;
     if (!reader) throw new Error("无法打开原文 PDF 阅读器。");
     await this.waitForReaderReady(reader);
-    this.assertActive();
+    if (this.stopped || reader._isTabClosed) return false;
 
     const tabID = String(reader.tabID);
-    if (this.states.has(tabID)) this.cleanup(tabID);
-
     const container = this.mainWindow?.document?.getElementById?.(tabID);
-    if (!container) throw new Error("找不到 Zotero 阅读器标签页容器。");
-    const nativeSnapshot = {
-      _tabContainer: reader._tabContainer,
-      _iframe: reader._iframe,
-      _iframeWindow: reader._iframeWindow,
-      _internalReader: reader._internalReader,
-      _popupset: reader._popupset,
-    };
+    const deck = container?.parentNode;
+    if (!deck) throw new Error("找不到 Zotero 阅读器标签页容器。");
 
     const leftViewState = options.tabID ? this.savedViewState(options.tabID, "left") ?? await this.getReaderViewState(reader) : await this.getReaderViewState(reader);
     const comparisonViewState = (options.tabID ? this.savedViewState(options.tabID, "right") : null) ?? selectedTranslatedState ?? leftViewState;
-    this.assertActive();
-    await this.closeReaderWithoutClosingTab(reader);
-    this.assertActive();
-
+    if (this.stopped || container.parentNode !== deck) return false;
+    // Removing a connected <browser> destroys its content window. Load the
+    // comparison at the end of the deck while Zotero still has a live reader.
     const newContainer = container.cloneNode(false) as any;
-    container.parentNode?.replaceChild(newContainer, container);
+    newContainer.removeAttribute("id");
     this.installContainerMethods(newContainer);
 
     const leftBrowser = this.createBrowser();
@@ -215,6 +205,8 @@ export class NativeSplitReader {
     newContainer.style.flexDirection = "column";
     newContainer.append(row, leftPopupset, rightPopupset);
 
+    let cancelPreparation!: () => void;
+    const cancelled = new Promise<void>((resolve) => { cancelPreparation = resolve; });
     const state: SplitState = {
       tabID,
       container: newContainer,
@@ -225,6 +217,7 @@ export class NativeSplitReader {
       leftItem: original,
       rightItem: translated,
       nativeReader: reader,
+      cancelPreparation,
       primarySide: options.primarySide ?? "right",
       activeSide: options.activeSide ?? "right",
       syncEnabled: options.sync !== false,
@@ -254,45 +247,51 @@ export class NativeSplitReader {
       timers: [],
       cleaning: false,
     };
+    if (this.states.has(tabID)) throw new Error("此阅读标签页正在打开另一组对照。");
     this.states.set(tabID, state);
-    this.installControls(state, newContainer, row);
-    this.installResizer(state, resizer, row);
-    this.applySplitRatio(state);
-
     try {
-      await Promise.all([
+      this.installControls(state, newContainer, row);
+      this.installResizer(state, resizer, row);
+      this.applySplitRatio(state);
+      deck.appendChild(newContainer);
+      const ready = Promise.all([
         this.initializeReader(state, "left", original, leftBrowser, leftPopupset, leftViewState),
         this.initializeReader(state, "right", translated, rightBrowser, rightPopupset, comparisonViewState),
       ]);
-      this.assertActive();
-      this.rebindNativeReader(state);
+      await Promise.race([ready, cancelled]);
+      if (state.cleaning) return false;
+      await reader._flushState?.();
+      if (this.states.get(tabID) !== state || container.parentNode !== deck || newContainer.parentNode !== deck) {
+        return false;
+      }
       this.installFocusListeners(state);
       this.cacheViewerContainers(state);
       this.installSyncListeners(state);
-      this.updateTabData(state);
-      this.renameTab(state);
-      if (state.syncEnabled) {
-        await this.syncFromPrimary(state);
+      // Hand off synchronously. Even a pending enableAddToNote() on the
+      // registered ReaderTab will now find the live comparison document.
+      this.rebindNativeReader(state);
+      container.removeAttribute("id");
+      newContainer.id = tabID;
+      container.remove();
+      state.cancelPreparation = undefined;
+      const selectedID = this.mainWindow.Zotero_Tabs?.selectedID;
+      const selected = selectedID && this.mainWindow.document.getElementById(selectedID);
+      if (selected?.parentNode === deck && deck.selectedPanel !== selected) {
+        deck.selectedIndex = Array.from(deck.children).indexOf(selected);
       }
-      // Reader.open() may have reused a background tab. Selecting the native
-      // split tab here makes the command's result immediately visible.
-      if (!options.tabID) this.mainWindow.Zotero_Tabs?.select?.(tabID, true);
-      this.focusSide(state, state.activeSide);
     } catch (error) {
-      // A newer add-on instance may have taken over this tab after shutdown.
-      // Only the instance that still owns the split may restore native fields.
-      if (this.states.get(tabID) === state) {
-        this.cleanup(tabID);
-        try {
-          newContainer.parentNode?.replaceChild(container, newContainer);
-          Object.assign(reader, nativeSnapshot);
-          reader._blockingObserver?.register?.(nativeSnapshot._iframe);
-        } catch {
-          // The original tab may already have been closed during loading.
-        }
-      }
+      if (state.cleaning || this.stopped || reader._isTabClosed) return false;
       throw error;
+    } finally {
+      if (state.cancelPreparation && this.states.get(tabID) === state) this.cleanup(tabID);
     }
+    this.updateTabData(state);
+    this.renameTab(state);
+    if (state.syncEnabled) await this.syncFromPrimary(state);
+    if (state.cleaning || reader._isTabClosed) return false;
+    if (!options.tabID) this.mainWindow.Zotero_Tabs?.select?.(tabID, true);
+    if (this.mainWindow.Zotero_Tabs?.selectedID === tabID) this.mainWindow.ZoteroContextPane?.updateAddToNote?.();
+    this.focusSide(state, state.activeSide);
   }
 
   shutdown(): void {
@@ -756,7 +755,7 @@ export class NativeSplitReader {
       },
       onChangeViewState: (next: any, primary: boolean) => {
         const current = this.states.get(state.tabID);
-        if (!current || current.cleaning) return;
+        if (current !== state || current.cleaning) return;
         if (primary === false) {
           if (side === "left") current.leftSecondaryViewState = this.copyState(next);
           else current.rightSecondaryViewState = this.copyState(next);
@@ -1149,7 +1148,7 @@ export class NativeSplitReader {
 
   private addToActiveNote(item: any, annotations: any[]): void {
     try {
-      const editor = this.zotero?.getMainWindow?.()?.ZoteroContextPane?.activeEditor?.getCurrentInstance?.();
+      const editor = this.mainWindow?.ZoteroContextPane?.activeEditor?.getCurrentInstance?.();
       if (!editor) {
         this.reportActionError("添加批注到笔记失败", new Error("请先在 Zotero 中打开或创建一篇笔记。"));
         return;
@@ -1353,6 +1352,7 @@ export class NativeSplitReader {
   private async waitForBrowserLoad(browser: any): Promise<void> {
     const deadline = Date.now() + 20000;
     while (Date.now() < deadline) {
+      if (browser.isConnected === false) throw new Error("PDF 阅读器已关闭。");
       try {
         const win = browser.contentWindow;
         const wrapped = win?.wrappedJSObject || win;
@@ -1368,6 +1368,7 @@ export class NativeSplitReader {
   private async waitForInternalReader(browser: any): Promise<void> {
     const deadline = Date.now() + 15000;
     while (Date.now() < deadline) {
+      if (browser.isConnected === false) throw new Error("PDF 阅读器已关闭。");
       const reader = this.internalReader(browser);
       if (reader?._primaryView) {
         const remaining = Math.max(1, deadline - Date.now());
@@ -1415,29 +1416,9 @@ export class NativeSplitReader {
     }
   }
 
-  private async closeReaderWithoutClosingTab(reader: any): Promise<void> {
-    try {
-      // The normal reader may still have a delayed state write. Flush it
-      // before our split panes begin saving their own positions.
-      await reader?._flushState?.();
-      if (reader?._blockingObserver && reader?._iframe) reader._blockingObserver.unregister(reader._iframe);
-      // Keep the native ReaderTab registered. Zotero's tab hooks resolve
-      // readers with getByTabID(), which requires a real ReaderTab instance.
-      // The embedded left reader is rebound to it after both panes load.
-    } catch {
-      // Some Zotero builds have no blocking observer on this reader.
-    }
-  }
-
   private rebindNativeReader(state: SplitState): void {
     const reader = state.nativeReader;
     if (!reader) return;
-    reader._tabContainer = state.container;
-    reader._iframe = state.leftBrowser;
-    reader._iframeWindow = state.leftBrowser.contentWindow;
-    reader._internalReader = this.internalReader(state.leftBrowser);
-    reader._popupset = state.leftPopupset;
-    try { reader._blockingObserver?.register?.(state.leftBrowser); } catch { /* optional */ }
     const onSelection = (event: any) => {
       if (event?.detail?.selected) reader._updateLayout?.();
     };
@@ -1460,6 +1441,29 @@ export class NativeSplitReader {
     state.container.onTabSelectionChanged = (selected: boolean) => {
       if (selected) reader._updateLayout?.();
     };
+    if (typeof reader.enableAddToNote === "function") {
+      const original = reader.enableAddToNote;
+      const ownCommand = Object.getOwnPropertyDescriptor(reader, "enableAddToNote");
+      const forward = (enabled: boolean) => {
+        this.internalReader(state.rightBrowser)?.enableAddToNote?.(enabled);
+        return original.call(reader, enabled);
+      };
+      // ReaderTab's Proxy redirects ordinary assignments of inherited methods
+      // to the current PDF window. Attach the bridge to the tab itself.
+      Object.defineProperty(reader, "enableAddToNote", { value: forward, configurable: true, writable: true });
+      state.restoreNoteCommand = () => {
+        if (reader.enableAddToNote !== forward) return;
+        if (ownCommand) Object.defineProperty(reader, "enableAddToNote", ownCommand);
+        else delete reader.enableAddToNote;
+      };
+    }
+    try { reader._blockingObserver?.unregister?.(reader._iframe); } catch { /* optional */ }
+    reader._tabContainer = state.container;
+    reader._iframe = state.leftBrowser;
+    reader._iframeWindow = state.leftBrowser.contentWindow;
+    reader._internalReader = this.internalReader(state.leftBrowser);
+    reader._popupset = state.leftPopupset;
+    try { reader._blockingObserver?.register?.(state.leftBrowser); } catch { /* optional */ }
   }
 
   private savedViewState(tabID: string, side: Side, secondary = false): any {
@@ -1469,6 +1473,7 @@ export class NativeSplitReader {
   }
 
   private scheduleTabDataSave(state: SplitState): void {
+    if (state.cancelPreparation) return;
     if (state.persistTimer !== null) this.mainWindow.clearTimeout(state.persistTimer);
     state.persistTimer = this.mainWindow.setTimeout(() => {
       state.persistTimer = null;
@@ -1528,6 +1533,7 @@ export class NativeSplitReader {
   }
 
   private updateTabData(state: SplitState): void {
+    if (state.cancelPreparation) return;
     try {
       this.mainWindow.Zotero_Tabs?.setTabData?.(state.tabID, {
         itemID: state.leftItem.id,
@@ -1549,6 +1555,7 @@ export class NativeSplitReader {
   }
 
   private renameTab(state: SplitState): void {
+    if (state.cancelPreparation) return;
     try {
       this.mainWindow.Zotero_Tabs?.rename?.(state.tabID, this.splitTitle(state));
     } catch {
@@ -1587,6 +1594,7 @@ export class NativeSplitReader {
     const state = this.states.get(tabID);
     if (!state || state.cleaning) return;
     state.cleaning = true;
+    state.restoreNoteCommand?.();
     for (const listener of state.listeners) {
       try { listener.target.removeEventListener(listener.type, listener.listener, listener.options); } catch { /* dead browser */ }
     }
@@ -1609,7 +1617,10 @@ export class NativeSplitReader {
     try { state.dragOverlay?.remove(); } catch { /* optional */ }
     state.dragOverlay = null;
     this.pruneOrphanedReaders(state.nativeReader);
-    if (blankBrowsers) {
+    if (state.cancelPreparation) {
+      state.cancelPreparation();
+      state.container.remove();
+    } else if (blankBrowsers) {
       try { state.leftBrowser?.setAttribute?.("src", "about:blank"); } catch { /* dead browser */ }
       try { state.rightBrowser?.setAttribute?.("src", "about:blank"); } catch { /* dead browser */ }
     }

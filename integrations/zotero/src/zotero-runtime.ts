@@ -78,13 +78,16 @@ function installDefaultComparison(pane: any, zotero: any, mainWindow: any, runti
       return;
     }
     void defaultComparisonForParent(item, runtime).then(async (pair) => {
-      if (!active || !pair) return openNormally();
+      if (!active) return;
+      if (!pair) return openNormally();
       try { await runtime.openSplitReader!(pair.original, pair.translated); }
       catch (error) {
-        if (active) runtime.notify?.(`TeXGlot 对照阅读未能打开：${String(error)}`, "error");
+        if (!active) return;
+        runtime.notify?.(`TeXGlot 对照阅读未能打开：${String(error)}`, "error");
         openNormally();
       }
     }).catch((error) => {
+      if (!active) return;
       zotero?.debug?.(`[TeXGlot] default comparison lookup failed: ${String(error)}`);
       openNormally();
     });
@@ -310,9 +313,7 @@ export function createZoteroRuntime(host: ZoteroHost = globalThis as unknown as 
     findAttachment,
     findPdfAttachment,
     findTranslatedPdf,
-    openSplitReader: async (original, translated) => {
-      await splitReader.open(original, translated, { primarySide: "right", activeSide: "right" });
-    },
+    openSplitReader: (original, translated) => splitReader.open(original, translated, { primarySide: "right", activeSide: "right" }),
     readFile: async (path) => {
       const ioUtils = host.IOUtils ?? (globalThis as any).IOUtils;
       if (!ioUtils?.read) throw new Error("Zotero 文件读取 API 不可用。");

@@ -137,7 +137,8 @@ export interface ZoteroRuntime {
   findAttachment?: (parent: ZoteroLikeItem, note: string) => Promise<unknown> | unknown;
   findPdfAttachment?: (parent: ZoteroLikeItem) => ZoteroLikeItem | undefined;
   findTranslatedPdf?: (parent: ZoteroLikeItem, arxivId?: string) => ZoteroLikeItem | undefined;
-  openSplitReader?: (original: ZoteroLikeItem, translated: ZoteroLikeItem) => Promise<void>;
+  /** False when the user closed the tab while its comparison was loading. */
+  openSplitReader?: (original: ZoteroLikeItem, translated: ZoteroLikeItem) => Promise<void | false>;
 }
 
 export interface TranslationActivity {

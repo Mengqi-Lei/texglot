@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { version as packageVersion } from "../package.json";
 import { TeXGlotBridge } from "../src/bridge.js";
 import { TeXGlotIntegrationError } from "../src/errors.js";
 
@@ -25,6 +26,7 @@ test("both reuse and explicit retranslation require a core with library lookup",
   supported = true;
   await bridge.createJob(selection);
   assert.equal("reuse_existing" in bodies[0], false);
+  assert.equal(bodies[0].client.version, packageVersion);
   await bridge.createJob(selection, { reuseExisting: false });
   assert.equal(bodies[1].reuse_existing, false);
 });

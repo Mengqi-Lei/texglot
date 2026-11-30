@@ -1,6 +1,6 @@
 {
   "name": "@texglot/zotero",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Zotero integration for the local TeXGlot translation service",
   "private": true,
   "type": "module",

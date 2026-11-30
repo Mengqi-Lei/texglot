@@ -15,7 +15,12 @@ This guide describes the repeatable release process for maintainers. Local prepa
 Build the frontend, then export a new directory from the project root:
 
 ```bash
-uv run python scripts/prepare_release.py --output output/release-1.2.9 --installer desktop/out/TeXGlot-1.2.9-macOS-arm64.dmg --zotero-xpi integrations/zotero/.scaffold/texglot-zotero-1.0.0.xpi
+core_version=$(node -p "require('./desktop/package.json').version")
+plugin_version=$(node -p "require('./integrations/zotero/package.json').version")
+uv run python scripts/prepare_release.py \
+  --output "output/release-$core_version" \
+  --installer "desktop/out/TeXGlot-$core_version-macOS-arm64.dmg" \
+  --zotero-xpi "integrations/zotero/.scaffold/texglot-zotero-$plugin_version.xpi"
 ```
 
 Repeat `--installer PATH` for each verified DMG or EXE. The output directory must not already exist. The script exports an explicit source-file list, checks documentation links and common credential/path leaks, and builds the source ZIP, wheel and sdist. It also generates SHA-256 checksums, a source manifest and bilingual release text with versioned repository links.
