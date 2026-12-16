@@ -666,7 +666,7 @@ def prepare_engine_sources(
         "\n".join(decode_tex(raw) for raw in source_texts.values())
     )
     normalized = {}
-    standalone_children = set()
+    compatibility_sources = set()
     for path, original in source_texts.items():
         if path.is_file() and path.suffix.lower() in TEX_SOURCE_SUFFIXES:
             decoded = decode_tex(original)
@@ -680,13 +680,20 @@ def prepare_engine_sources(
                     visible_tex(decoded, literal_environments=literal_environments),
                 )
             )
-            if standalone_child:
-                standalone_children.add(path)
+            # Package diagnostics can contain \string\begin{document}. Setup
+            # prepended there would reset the package's implicit @ catcode.
+            document_source = (
+                path == root / main
+                if main is not None
+                else path.suffix.lower() in {".tex", ".ltx"}
+            )
+            if document_source and not standalone_child:
+                compatibility_sources.add(path)
             text = normalize_engine(
                 decoded,
                 engine,
                 literal_environments=literal_environments,
-                inject_compatibility=not standalone_child,
+                inject_compatibility=path in compatibility_sources,
             )
             normalized[path] = (original, text)
     needs_pixels = engine in ("tectonic", "xelatex") and any(
@@ -695,7 +702,7 @@ def prepare_engine_sources(
     for path, (original, text) in normalized.items():
         if (
             needs_pixels
-            and path not in standalone_children
+            and path in compatibility_sources
             and re.search(r"\\begin\s*\{document\}", visible_tex(text))
             and PIXEL_COMPATIBILITY not in text
         ):

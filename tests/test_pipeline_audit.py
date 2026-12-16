@@ -1196,7 +1196,7 @@ async def test_font_recovery_resumes_a_failed_job_and_reuses_prepared_artifacts(
     assert job["status"] == "completed" and translator.calls == []
     assert calls.count("build-original") == original_compiles
     # A saved source-preparation version is refreshed while valid translations survive.
-    job["preparation_signature"][0] = "native-source-v4"
+    job["preparation_signature"][0] = "native-source-v7"
     await manager.run(job["id"])
     assert job["status"] == "completed" and translator.calls == []
     assert calls.count("build-original") == original_compiles + 1
