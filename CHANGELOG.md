@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Keep XeTeX compatibility preambles in document sources so package diagnostics mentioning `\begin{document}` cannot break template commands. Preserve automatic document setup and pixel dimensions used by included packages. / 将 XeTeX 兼容前导代码限制在文档源码中，修复宏包提示文本包含 `\begin{document}` 时破坏模板命令的问题，保留未指定主文件时的自动适配及被引用宏包中的像素尺寸支持。
+
 ## 1.2.10 — 2026-11-30
 
 - TeXGlot for Zotero 1.0.1 adds Zotero 10 support and keeps the original reader available while opening a comparison. / Zotero 插件 1.0.1 支持 Zotero 10，打开对照时保留原阅读器，直到两个面板均已就绪。[PR #9](https://github.com/Mengqi-Lei/texglot/pull/9)
